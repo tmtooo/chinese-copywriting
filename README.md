@@ -16,3 +16,9 @@ python3 scripts/lint_and_fix.py --fix --in-place <file>  # 原地修复
 ```
 
 详细规则见 [SKILL.md](SKILL.md) 与 [references/rules.md](references/rules.md)。
+
+要求：Python 3.8+，零第三方依赖。运行测试：`python3 -m unittest discover -s tests`
+
+## License
+
+[MIT](LICENSE)

@@ -67,6 +67,12 @@ PROPER_NOUNS = {
     "pytorch": "PyTorch",
     "tensorflow": "TensorFlow",
     "huggingface": "Hugging Face",
+    "anthropic": "Anthropic",
+    "claude": "Claude",
+    "deepseek": "DeepSeek",
+    "gemini": "Gemini",
+    "copilot": "Copilot",
+    "nvidia": "NVIDIA",
 }
 
 PROPER_NOUN_RE = re.compile(
@@ -74,7 +80,16 @@ PROPER_NOUN_RE = re.compile(
     re.IGNORECASE,
 )
 
-FULLWIDTH_DIGIT_TRANS = str.maketrans("０１２３４５６７８９", "0123456789")
+FULLWIDTH_TRANS = str.maketrans(
+    "０１２３４５６７８９"
+    "ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ"
+    "ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ"
+    "　",
+    "0123456789"
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    "abcdefghijklmnopqrstuvwxyz"
+    " ",
+)
 
 # Tokens to protect inside a single prose line:
 # inline code, math, autolinks, raw URLs, emails, HTML tags, markdown link destinations
@@ -107,10 +122,10 @@ def apply_rules_to_segment(segment: str, quote_style: str) -> Tuple[str, List[Tu
     changes: List[Tuple[str, str]] = []
     text = segment
 
-    # 1. Full-width digits -> half-width digits
-    new_text = text.translate(FULLWIDTH_DIGIT_TRANS)
+    # 1. Full-width digits/letters/space -> half-width
+    new_text = text.translate(FULLWIDTH_TRANS)
     if new_text != text:
-        changes.append(("FULLWIDTH_DIGIT", "全角数字应使用半角数字"))
+        changes.append(("FULLWIDTH_ALNUM", "全角数字与字母应使用半角字符"))
         text = new_text
 
     # 2. Repeated Chinese/ASCII exclamation or question marks
@@ -120,32 +135,60 @@ def apply_rules_to_segment(segment: str, quote_style: str) -> Tuple[str, List[Tu
         changes.append(("NO_REPEAT_PUNCT", "避免重复使用感叹号或问号"))
         text = new_text
 
-    # 3. Half-width punctuation adjacent to CJK -> full-width
-    # Comma, semicolon, exclamation, question
+    has_cjk = re.search(rf"[{CJK}]", text) is not None
+
+    # 3. Ellipsis and dash in Chinese context (before period conversion eats the dots)
+    if has_cjk:
+        new_text = re.sub(r"\.{3,}", "……", text)
+        new_text = re.sub(r"(?<!…)…(?!…)", "……", new_text)
+        new_text = re.sub(r"。{3,}", "……", new_text)
+        new_text = re.sub(r"(?<=[" + CJK + r"])\s*--\s*(?=[" + CJK + r"])", "——", new_text)
+        if new_text != text:
+            changes.append(("ELLIPSIS_DASH", "中文省略号应为 ……，破折号应为 ——"))
+            text = new_text
+
+    # 4. Half-width punctuation in Chinese context -> full-width
+    # Convert when the mark follows CJK, or precedes CJK without a digit before it
+    # (protects thousands separators like 1,000, times like 14:30, ratios like 16:9).
     punct_map = {",": "，", ";": "；", "!": "！", "?": "？"}
 
     def _replace_punct(m: re.Match[str]) -> str:
         return punct_map[m.group(1)]
 
-    # Punctuation immediately after CJK (not followed by digit for comma in numbers)
     new_text = re.sub(r"(?<=[" + CJK + r"])([,;!?])", _replace_punct, text)
-    # Colon after CJK (avoid time/ratio like 12:30)
-    new_text = re.sub(r"(?<=[" + CJK + r"]):(?!//)", "：", new_text)
+    new_text = re.sub(r"([,;!?])(?=[" + CJK + r"])", _replace_punct, new_text)
+    # Colon: not between digits (time/ratio) and not in "://" (URLs are stashed anyway)
+    new_text = re.sub(r"(?<=[" + CJK + r"]):(?![0-9/])", "：", new_text)
+    new_text = re.sub(r":(?=[" + CJK + r"])", "：", new_text)
+    # Period: sentence-final in a Chinese segment (not decimals, versions, or domains)
+    if has_cjk:
+        new_text = re.sub(r"(?<![0-9])\.(?=[" + CJK + r"])", "。", new_text)
+        new_text = re.sub(r"(?<=[" + CJK + r"])\.(?=\s|$)", "。", new_text)
+        new_text = re.sub(r"(?<=[A-Za-z])\.(?=\s*$)", "。", new_text)
     # Half-width parentheses containing CJK
     new_text = re.sub(r"\(([^()\n]*[" + CJK + r"][^()\n]*)\)", lambda m: f"（{m.group(1).strip()}）", new_text)
     if new_text != text:
         changes.append(("FULLWIDTH_PUNCT", "中文语境应使用全角标点"))
         text = new_text
 
-    # 4. Optional quote style normalization (only when curly/corner quotes are used)
+    # 5. Straight ASCII quotes in Chinese context -> curly quotes
+    if has_cjk and ('"' in text or "'" in text):
+        new_text = re.sub(r'"([^"\n]*)"', lambda m: f"“{m.group(1)}”", text)
+        new_text = re.sub(r"'([^'\n]*)'", lambda m: f"‘{m.group(1)}’", new_text)
+        if new_text != text:
+            changes.append(("QUOTE_CURLY", "中文语境应使用弯引号"))
+            text = new_text
+
+    # 6. Optional quote style normalization (only when curly/corner quotes are used)
     if quote_style == "corner":
         new_text = text.replace("“", "「").replace("”", "」").replace("‘", "『").replace("’", "』")
         if new_text != text:
             changes.append(("QUOTE_STYLE", "统一转换为直角引号"))
             text = new_text
 
-    # 5. Number + % / ‰ / ° should NOT have space
-    new_text = re.sub(r"(\d)\s+([%‰°])", r"\1\2", text)
+    # 7. Number + % / ‰ / ° / °C / °F should NOT have space
+    new_text = re.sub(r"(\d)\s+(°[CF])", r"\1\2", text)
+    new_text = re.sub(r"(\d)\s+([%‰°])", r"\1\2", new_text)
     if new_text != text:
         changes.append(("NO_SPACE_SYMBOL", "数字与 %、‰、° 之间不加空格"))
         text = new_text
