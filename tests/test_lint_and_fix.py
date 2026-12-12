@@ -102,6 +102,8 @@ class TestProtection(unittest.TestCase):
             "![单独一行](b.png)\n",
             "> ![引用块里](c.png)\n",
             "参考式图片![说明][img1]在这里。\n",
+            "快捷式图片![图]在这里。\n",
+            "如图所示![截图](a.png)。\n",
         ):
             self.assertEqual(fix(src), src)
 
