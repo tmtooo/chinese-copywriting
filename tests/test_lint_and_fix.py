@@ -116,6 +116,15 @@ class TestProtection(unittest.TestCase):
         ):
             self.assertEqual(fix(src), src)
 
+    def test_emoji_shortcode_untouched(self):
+        # :smile: next to CJK must not become ：smile：
+        for src in (
+            "太棒了:smile:继续。\n",
+            "发布成功:tada:感谢大家。\n",
+            "这个方案:+1:没问题。\n",
+        ):
+            self.assertEqual(fix(src), src)
+
 
 if __name__ == "__main__":
     unittest.main()
