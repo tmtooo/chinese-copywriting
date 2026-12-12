@@ -92,11 +92,15 @@ FULLWIDTH_TRANS = str.maketrans(
 )
 
 # Tokens to protect inside a single prose line:
-# inline code, math, autolinks, raw URLs, emails, HTML tags, markdown link destinations
+# inline code, math, images, footnote refs/defs, autolinks, raw URLs, emails,
+# HTML tags, markdown link destinations
 PROTECT_RE = re.compile(
     r"(`+[^`]*?`+)"
     r"|(\$\$[^$]+?\$\$)"
     r"|(\$[^$\n]+?\$)"
+    r"|(!\[[^\]\n]*\]\([^)\n]*\))"
+    r"|(!\[[^\]\n]*\]\[[^\]\n]*\])"
+    r"|(\[\^[^\]\n]+\]:?)"
     r"|(\]\([^)\n]+\))"
     r"|(<https?://[^>\s]+>)"
     r"|(https?://[^\s<>()\"'，。！？；：、（）【】《》]+)"

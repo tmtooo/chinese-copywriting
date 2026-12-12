@@ -95,6 +95,25 @@ class TestProtection(unittest.TestCase):
         out = fix(src)
         self.assertIn("Stay hungry, stay foolish.", out)
 
+    def test_image_syntax_untouched(self):
+        # The ! of ![alt](src) must not become full-width ！after CJK text
+        for src in (
+            "见下图![截图](a.png)，效果不错。\n",
+            "![单独一行](b.png)\n",
+            "> ![引用块里](c.png)\n",
+            "参考式图片![说明][img1]在这里。\n",
+        ):
+            self.assertEqual(fix(src), src)
+
+    def test_footnote_untouched(self):
+        # [^1]: must keep its half-width colon or the footnote breaks
+        for src in (
+            "这是正文[^1]。\n",
+            "[^1]:注脚说明文字。\n",
+            "[^2]: 这是带空格的注脚。\n",
+        ):
+            self.assertEqual(fix(src), src)
+
 
 if __name__ == "__main__":
     unittest.main()
