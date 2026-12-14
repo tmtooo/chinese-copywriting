@@ -95,7 +95,8 @@ FULLWIDTH_TRANS = str.maketrans(
 # inline code, math, images, footnote refs/defs, autolinks, raw URLs, emails,
 # HTML tags, markdown link destinations
 PROTECT_RE = re.compile(
-    r"(`+[^`]*?`+)"
+    r"(?m:^( {0,3}\[(?!\^)[^\]\n]+\]:[ \t]*\S+(?:[ \t]+(?:\"[^\"\n]*\"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*)$)"
+    r"|(`+[^`]*?`+)"
     r"|(\$\$[^$]+?\$\$)"
     r"|(\$[^$\n]+?\$)"
     r"|(!\[[^\]\n]*\]\([^)\n]*\))"

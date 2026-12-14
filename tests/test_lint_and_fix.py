@@ -126,5 +126,17 @@ class TestProtection(unittest.TestCase):
             self.assertEqual(fix(src), src)
 
 
+    def test_reference_link_definition_untouched(self):
+        # [ref]: url "标题" — straight quotes in the title must stay straight,
+        # or the link title breaks; footnote bodies still get proofread
+        for src in (
+            '[ref]: https://example.com "标题"\n',
+            "[ref2]: /path/to/page (说明)\n",
+            "[ref3]: https://example.com '标题'\n",
+        ):
+            self.assertEqual(fix(src), src)
+        self.assertEqual(fix("[^1]: 注脚正文,需要校对.\n"), "[^1]: 注脚正文，需要校对。\n")
+
+
 if __name__ == "__main__":
     unittest.main()
